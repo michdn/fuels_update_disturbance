@@ -49,7 +49,7 @@ cg <- terra::rast(file_cg)
 # Disturbance
 # Set in the project parameters
 dist_orig <- terra::rast(dist_file)
-dist <- clip_by_aoi(dist_orig, aoi)
+dist <- clip_by_aoi(dist_orig, aoi = aoi, mask = TRUE)
 #binary version for masking needs
 dist_bin <- terra::ifel(dist > 0, 1, NA)
 
@@ -74,7 +74,8 @@ cc_reg_base <- calc_reg_base(
   var_layer = "cc",
   enc_rast_dist = enc_rast_dist,
   folder_lfproc_aoi = folder_lfproc_aoi,
-  version_target = version_target
+  version_target = version_target,
+  folder_lfrules_base = folder_lfrules_base
 )
 
 # Clamp value between 0 and 100.

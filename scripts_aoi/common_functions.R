@@ -83,6 +83,18 @@ get_preproc_raster <- function(
     pattern = paste0("^LF", version_target, "_", lf_proc_var_lower, "\\.tif$"),
     full.names = TRUE
   )
+  # error check if this_file is empty
+  # identical(this_file, character(0)) or length(this_file)==0 ?
+  if (length(this_file) == 0) {
+    stop(paste0(
+      "Could not find processed variable ",
+      lf_proc_var,
+      " as ",
+      paste0("LF", version_target, "_", lf_proc_var_lower, ".tif"),
+      " in ",
+      folder_lfproc_aoi
+    ))
+  }
   this_rast <- terra::rast(this_file)
 }
 
@@ -108,7 +120,7 @@ get_updated_raster <- function(
 
 ### Spatial --------------------------------------------------------------------
 
-clip_by_aoi <- function(my_rast, aoi) {
+clip_by_aoi <- function(my_rast, aoi, mask = TRUE) {
   # expecting my_rast as a spatRaster, my_aoi as a spatVector
   ## first check if AOI is covered by raster
   ##  if not, extend() first (so has NAs rather than failing)
@@ -127,6 +139,44 @@ clip_by_aoi <- function(my_rast, aoi) {
     # TODO Consider also passing in some kind of name to get more descriptive
     warning("The AOI had larger extents than the raster.")
   }
-  # clip fuels to EXTENT of AOI (mask = FALSE)
+  # default is to clip & mask raster just to AOI boundaries
+  # but can also just do EXTENT if needed
+  # DEVELOPER NOTE: Using safe "two-step" method because
+  #  older versions of terra had issues with masking from large rasters with
+  #  small AOIs. (Would get mask back instead of values.)
+  # DEVELOPER NOTE 2 : crop() default is touches = TRUE
+  #  (any pixel even touched by boundary).
   rast_clip <- terra::crop(rast_to_clip, aoi, mask = FALSE)
+  if (mask) {
+    rast_clip <- terra::crop(rast_clip, aoi, mask = mask)
+  }
+  rast_clip
+}
+
+# Zones that overlap the AOI
+#  from all zones (90 km buffer)
+identify_zones <- function(aoi, zones90km_sf) {
+  # AOI vect to sf
+  aoi_sf <- aoi %>% sf::st_as_sf()
+  # which intersects?
+  # st_intersection() gives warning about assuming spatial constant attribute variables
+  # suppress that one warning while letting any others through
+  handle_const_attr <- function(w) {
+    condition <- conditionMessage(w)
+    if (
+      grepl(
+        "attribute variables are assumed to be spatially constant",
+        condition
+      )
+    ) {
+      invokeRestart("muffleWarning")
+    }
+  }
+  withCallingHandlers(
+    aoi_zones_sf <- sf::st_intersection(zones90km_sf, aoi_sf),
+    warning = handle_const_attr
+  )
+
+  # list of zone numbers that overlap with AOI
+  zones_lim <- aoi_zones_sf %>% dplyr::pull(ZONE_NUM)
 }

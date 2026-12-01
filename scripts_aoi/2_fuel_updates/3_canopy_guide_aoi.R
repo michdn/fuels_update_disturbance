@@ -56,13 +56,14 @@ pacman::p_load(
 
 source(file.path("scripts_aoi", "common_variables.R"))
 source(file.path("scripts_aoi", "common_functions.R"))
+source(file.path("scripts_aoi", "fuelupdate_functions.R"))
 
 ### User settings --------------------------------------------------------------
 
 source(file.path("scripts_aoi", "0_parameters", "dev_trpa_aoi.R"))
 
 #save out encoded pixels that do not match rules, per zone
-# QA setting, or change directory in writeRaster call
+# QA setting
 save_unmatched <- TRUE
 
 ### Settings -------------------------------------------------------------------
@@ -76,18 +77,9 @@ options(scipen = 999)
 # ABSOLUTELY CRITICAL SETTING, DO NOT CHANGE
 terra::terraOptions(datatype = "FLT8S") #FLT8S
 
-# May not need switch? If have AOI, then use AOI-limited area
+# AOI-limited area
 #  Use 90km as 'default' for the largest landscape before clip
-# # appropriate zone rasters, parameter set in parameter script file
-# if (LF_buffer == 0) {
-#   folder_zones <- file.path(folder_mapzones, "per_zone_rasters_0km")
-# } else if (LF_buffer == 90) {
-#   folder_zones <- file.path(folder_mapzones, "per_zone_rasters_90km")
-# } else {
-#   stop(paste0("Unmatched LF buffer selection: ", LF_buffer))
-# }
 folder_zones <- file.path(folder_mapzones, "per_zone_rasters_90km")
-
 
 folder_out <- file.path(
   folder_out_base,
@@ -96,7 +88,6 @@ folder_out <- file.path(
   "canopy_guide"
 )
 dir.create(folder_out, recursive = TRUE, showWarnings = FALSE)
-
 
 ### Data in --------------------------------------------------------------------
 
@@ -118,35 +109,16 @@ coded_dist <- terra::rast(file.path(
 # Disturbance
 # Set in the project parameters
 dist_orig <- terra::rast(dist_file)
-dist <- clip_by_aoi(dist_orig, aoi)
+dist <- clip_by_aoi(dist_orig, aoi = aoi, mask = TRUE)
 
 ### Identify zones -------------------------------------------------------------
 
-# Zones that overlap the AOI, will work per zone below
-# all zones (90 km buffer)
-#zones90km_sf
-# AOI vect to sf
-aoi_sf <- aoi %>% sf::st_as_sf()
-# which intersects?
-# st_intersection() gives warning about assuming spatial constant attribute variables
-# suppress that one warning while letting any others through
-handle_const_attr <- function(w) {
-  condition <- conditionMessage(w)
-  if (
-    grepl("attribute variables are assumed to be spatially constant", condition)
-  ) {
-    invokeRestart("muffleWarning")
-  }
-}
-withCallingHandlers(
-  aoi_zones_sf <- sf::st_intersection(zones90km_sf, aoi_sf),
-  warning = handle_const_attr
-)
-
-# list of zone numbers that overlap with AOI
-zones_lim <- aoi_zones_sf %>% dplyr::pull(ZONE_NUM)
+zones_lim <- identify_zones(aoi = aoi, zones90km_sf = zones90km_sf)
 
 ### Guide by zone --------------------------------------------------------------
+
+# lapply side effect is printing info about the rasters to the console
+# if wanted, wrap inside invisible() to prevent this. Maybe a 'silent' mode?
 
 lapply(
   X = zones_lim,

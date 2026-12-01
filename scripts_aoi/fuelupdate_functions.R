@@ -6,7 +6,7 @@
 #  Overlays on top a default raster,
 #   where if the pixel was disturbed, then we will use regression value later
 #  (canopy guide = 1)
-
+# #TODO also uses aoi ... need to add as param? part of common vars though
 build_guide_by_zone <- function(
   zone_num,
   version_target,
@@ -51,24 +51,24 @@ build_guide_by_zone <- function(
     file.path(folder_zones, paste0("z", this_zone_pad, ".tif"))
   )
   # clip the zone raster by the AOI (so zone within aoi extent)
-  zone_r <- terra::crop(zone_full, aoi, mask = FALSE)
+  zone_aoi <- terra::crop(zone_full, aoi, mask = FALSE)
 
   # crop the disturbed-only criteria raster to this AOI-zone extent (not mask here)
-  this_coded_dist <- terra::crop(coded_dist, zone_r)
+  this_coded_dist <- terra::crop(coded_dist, zone_aoi)
 
   # mask the criteria (disturbed-only) raster to this AOI-zone
   this_enc_d <- terra::mask(
     this_coded_dist,
-    zone_r,
+    zone_aoi,
     maskvalues = zone_num,
     inverse = TRUE
   )
 
   # also crop & mask the dist raster
-  this_dist_z <- terra::crop(dist, zone_r)
+  this_dist_z <- terra::crop(dist, zone_aoi)
   this_dist_z <- terra::mask(
     this_dist_z,
-    zone_r,
+    zone_aoi,
     maskvalues = zone_num,
     inverse = TRUE
   )
@@ -127,7 +127,7 @@ build_guide_by_zone <- function(
     # piece 0: disturbed pixels that HAVE an encoded criteria
     qa_0 <- terra::ifel(not.na(this_enc_d), 0, NA)
     # piece 1: zone raster for a background default value of 1 (undisturbed)
-    qa_1 <- terra::subst(zone_r, from = zone_num, to = 1)
+    qa_1 <- terra::subst(zone_aoi, from = zone_num, to = 1)
     # piece 2: UNMATCHED rule criteria value
     # capture -1 (unmatched) in this_canopy as QA value flag = 2
     qa_2 <- terra::ifel(this_canopy == -1, 2, NA)
@@ -226,8 +226,7 @@ make_reg_rcl <- function(reg_tbl, col_name) {
     as.matrix()
 }
 
-# TODO
-get_reg_tbl <- function(var_layer = c("cc", "ch", "cbh")) {
+get_reg_tbl_old <- function(var_layer = c("cc", "ch", "cbh")) {
   ## Regression tables
   # (From cloud storage. Created for v1, Carrie/Kyle/Kel?)
 
@@ -240,7 +239,7 @@ get_reg_tbl <- function(var_layer = c("cc", "ch", "cbh")) {
       show_col_types = FALSE
     )
   } else if (var_layer == "ch") {
-    this_tbl <- height_reg_tbl <- readr::read_csv(
+    this_tbl <- readr::read_csv(
       file.path(
         folder_regtbl,
         "Height_Disturbance_Tbl.csv"
@@ -248,9 +247,43 @@ get_reg_tbl <- function(var_layer = c("cc", "ch", "cbh")) {
       show_col_types = FALSE
     )
   } else if (var_layer == "cbh") {
-    #TODO update when get to CBH
-    this_tbl <- cbh_reg_tbl
+    this_tbl <- readr::read_csv(file.path(
+      folder_regtbl,
+      "CBH_Disturbance_Tbl_filled.csv"
+    ))
   }
+}
+
+# Update new regression coefficient tables
+# This table is NOT in the standalone MS Access database of rules from
+#    https://www.landfire.gov/fuel/fuel_rulesets_db
+# Instead, it is inside the LFTFC ArcPro toolbar installation files -
+#  LF_TFC_Toolbar.mdb, which contains the Master_Disturbance_Tbl.
+# It will need to be extracted as a csv with headers, placed in
+#  an appropriate folder and folder & file name updated in this function
+
+# The GEE tables had split these into Cover, Height, and CBH based on the
+#  EV_Structure field.
+# Now that we are updating it, we will keep it ONE table
+#  but filter it to the appropriate rows we need.
+get_reg_tbl <- function(
+  var_layer = c("cc", "ch", "cbh"),
+  folder_lfrules_base = folder_lfrules_base
+) {
+  this_ev_structure <- dplyr::case_when(
+    var_layer == "cc" ~ "Cover",
+    var_layer == "ch" ~ "Height",
+    var_layer == "cbh" ~ "CBH"
+  )
+  regcoef <- readr::read_csv(
+    file.path(
+      folder_lfrules_base,
+      "LFTFC_Pro_Setup_403_CONUS_AK_HI_PRVI",
+      "Master_Disturbance_Tbl.csv"
+    ),
+    show_col_types = FALSE
+  ) %>%
+    dplyr::filter(EV_Structure == this_ev_structure)
 }
 
 # get height-related midpoint raster for regression
@@ -272,7 +305,10 @@ get_height_mid <- function(
       version_target
     )
   } else if (for_reg_var == "cbh") {
-    this_height <- get_updated_raster(var = "ch") #FIXME with actual params
+    this_height <- get_updated_raster(
+      fuel_var = "ch",
+      folder_proj = file.path(folder_out_base, version_proj)
+    )
   }
 }
 
@@ -295,7 +331,10 @@ get_cover_mid <- function(
       version_target
     )
   } else if (for_reg_var == "cbh") {
-    this_cover <- get_updated_raster(var = "cc") #FIXME with actual params
+    this_cover <- get_updated_raster(
+      fuel_var = "cc",
+      folder_proj = file.path(folder_out_base, version_proj)
+    )
   }
 }
 
@@ -303,17 +342,22 @@ get_cover_mid <- function(
 # Calculates the regression update values
 #  to be adjusted later, per variable
 calc_reg_base <- function(
-  # TODO add all params that need to pass in for other fxs and calc
   var_layer = c("cc", "ch", "cbh"),
   enc_rast_dist,
   folder_lfproc_aoi,
-  version_target
+  version_target,
+  folder_lfrules_base # for getting new reg tbl
 ) {
   # TODO May need to set up a check that if running CBH, that CC and CH have been run first?
+  # maybe build into get_updated_raster() to report useful error that trickles up?
+  # already okay?
 
   # Set up encoding guide
   # This distinguishes CC, CH, and CBH regressions
-  this_tbl <- get_reg_tbl(var_layer = var_layer) %>%
+  this_tbl <- get_reg_tbl(
+    var_layer = var_layer,
+    folder_lfrules_base = folder_lfrules_base
+  ) %>%
     dplyr::mutate(from_code = HDist * 1e4 + EVT_Fill * 1e0)
 
   #set up reclassification matrices

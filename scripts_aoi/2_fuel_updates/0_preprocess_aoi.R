@@ -37,6 +37,8 @@ dir.create(folder_out, recursive = TRUE, showWarnings = FALSE)
 ### FV{C|H|T} variables --------------------------------------------------------
 
 fv_vars_all <- c("FVC", "FVH", "FVT")
+# lapply side effect is printing info about the rasters to the console
+# if wanted, wrap inside invisible() to prevent this. Maybe a 'silent' mode?
 lapply(
   X = fv_vars_all,
   FUN = process_fv,
@@ -51,6 +53,8 @@ lapply(
 
 #process each
 fuel_vars_all <- c("FBFM40", "CC", "CH", "CBD", "CBH")
+# lapply side effect is printing info about the rasters to the console
+# if wanted, wrap inside invisible() to prevent this. Maybe a 'silent' mode?
 lapply(
   X = fuel_vars_all,
   FUN = process_fuel,
@@ -96,29 +100,21 @@ calc_midpoints(
 
 ## mid point notes
 
-# Tables with the midpoint reclassification values
-#  Using the ones that were used in the GEE python code
-#  Unknown/no documentation on how they were created (no code, etc.)
-#  GCS had versions that were named "LF2020" and without, they seemed the same
-#    but code used LF2020 version, so that is what we use below.
+# DEVELOPER NOTES
 
-#DEVELOPER NOTE
-# TODO
-# These LUTs are odd to me. They only translate some of the EVC/EVH
-#  values to midpoint values, and then leave the rest as the original
-#  EVC/EVH value, so the raster ends up a mix of EVC/EVH values and
-#  the recoded MidPoint values.
-# We seem to be relying on the canopy guide and CC values later to
-#  set the regression result update value to 0, for the nonsensical values
-#  that would arise from using the original EVC/EVH values in the regression,
-#  which is expecting the MidPoint values.
-# This seems fragile, but I am hesitant to do much with it on first
-#  translation from python GEE to R. On future development, I very much
-#  want to come back to this, probably with Carrie, to look at how better
-#  to do this, or if it needs to be done this way for some reason.
-
-# DEV NOTE:
-# In python GEE, the midpoint collections were named
+# DEV NOTE 1:
+# In python GEE, the midpoint collections had been named
 #  'Midpoint_CC' for FVC and 'Midpoint_CH' for FVH
 # (as they are used in updating CC and CH, respectively)
 # I kept the name as FVC- and FVH-based, to try and prevent confusion.
+
+# DEV NOTE 2:
+# These LUTs are odd to me in that they only translate some of the EVC/EVH
+#  values to midpoint values, and then leave the rest as the original
+#  EVC/EVH value, so the raster ends up a mix of EVC/EVH values and
+#  the recoded MidPoint values?
+# We seem to be relying on the regression coefficient tables to strip
+#  out any nonsensical, I believe.
+# (With backup on canopy guide and previous cc = 0)
+# This seems odd, but these are the tables directly from the LFTFCT
+#  extract database so they stand as is.

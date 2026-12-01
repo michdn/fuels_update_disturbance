@@ -83,7 +83,7 @@ evt_lf_orig <- get_LF_raster(
   version_target = version_target
 )
 # clip raster to AOI
-evt_lf_aoi <- clip_by_aoi(evt_lf_orig, aoi)
+evt_lf_aoi <- clip_by_aoi(evt_lf_orig, aoi = aoi, mask = TRUE)
 # Handle -9999 in original LF raster
 evt_lf <- terra::mask(evt_lf_aoi, evt_lf_aoi, maskvalues = -9999)
 

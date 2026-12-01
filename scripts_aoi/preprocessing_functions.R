@@ -41,10 +41,13 @@ process_fv <- function(
     folder_xwalk,
     version_target
   )
-  # get raster
-  this_orig <- get_LF_raster(fv_var_upper, folder_lfdata_base, version_target)
-  # clip raster to AOI
-  this_clip <- clip_by_aoi(this_orig, aoi)
+  this_orig <- get_LF_raster(
+    lf_var = fuel_var_upper,
+    folder_lfdata_base = folder_lfdata_base,
+    version_target = version_target
+  )
+  # clip and mask raster to AOI
+  this_clip <- clip_by_aoi(this_orig, aoi = aoi, mask = TRUE)
   ## Reclass / FV* encoding (first of the double encoding)
   # others = -1 to see if any did not reclass correctly
   this_fv <- terra::classify(this_clip, rcl = this_rcl, others = -1)
@@ -69,8 +72,21 @@ process_fv <- function(
   )
 }
 
+# subst() gives warning if there were no from values
+#  (e.g. -1111, -9999 in the fuel and bps processing)
+# in that area of interest to reclassify.
+# Suppressing that one warning while letting any others through
+handle_no_special_NAs <- function(w) {
+  condition <- conditionMessage(w)
+  if (
+    grepl("all 'from' values are missing, returning a copy of 'x'", condition)
+  ) {
+    invokeRestart("muffleWarning")
+  }
+}
+
 # Process and prep original Landfire fuel rasters
-# Clips to AOI
+# Clips and masks to AOI
 # Replaces -1111 and -9999 (no data values) as NA
 # Saves out result under per project data folder
 process_fuel <- function(
@@ -83,7 +99,7 @@ process_fuel <- function(
 ) {
   ## Handle fuel variables names
   # fbfm40 : handle common short/variant names
-  fm_vars <- c("fbfm40", "FBFM40", "fm40", "FM40", "fbfm", "FBFM")
+  fm_vars <- c("fbfm40", "fm40", "FM40", "fbfm", "FBFM")
   fuel_var <- if_else(
     fuel_var %in% fm_vars,
     "FBFM40",
@@ -93,17 +109,25 @@ process_fuel <- function(
   fuel_var_lower <- tolower(fuel_var)
   fuel_var_upper <- toupper(fuel_var)
   ## Raster and clip
-  this_orig <- get_LF_raster(fuel_var, folder_lfdata_base, version_target)
-  # clip raster to AOI
-  this_clip <- clip_by_aoi(this_orig, aoi)
+  this_orig <- get_LF_raster(
+    lf_var = fuel_var,
+    folder_lfdata_base = folder_lfdata_base,
+    version_target = version_target
+  )
+  # clip and mask raster to AOI
+  this_clip <- clip_by_aoi(this_orig, aoi = aoi, mask = TRUE)
   ## Reclassify some variables
   # Make -1111 and -9999 into NAs
-  this_clip <- terra::subst(
-    this_clip,
-    from = c(-9999, -1111),
-    to = c(NA, NA),
-    others = NULL #keep other values as they are
+  withCallingHandlers(
+    this_clip <- terra::subst(
+      this_clip,
+      from = c(-9999, -1111),
+      to = c(NA, NA),
+      others = NULL #keep other values as they are
+    ),
+    warning = handle_no_special_NAs
   )
+
   ## Save out
   terra::writeRaster(
     this_clip,
@@ -133,16 +157,20 @@ process_bps <- function(
   ## Note: BPS extents changed between 2020 and 2024
   # clip_by_aoi should negate the need to do extending here
   #bps_ext <- terra::extend(bps, fvh)
-  bps_clip <- clip_by_aoi(bps, aoi)
+  bps_clip <- clip_by_aoi(bps, aoi = aoi, mask = TRUE)
   # IS ALLOWED TO HAVE -1111, there are rules for it,
   #   but need to recode for encoding criteria (new value 8888)
   # remove -9999 (to NA)
-  bps_clip <- terra::subst(
-    bps_clip,
-    from = c(-9999, -1111),
-    to = c(NA, 8888),
-    others = NULL #keep other values as they are
+  withCallingHandlers(
+    bps_clip <- terra::subst(
+      bps_clip,
+      from = c(-9999, -1111),
+      to = c(NA, 8888),
+      others = NULL #keep other values as they are
+    ),
+    warning = handle_no_special_NAs
   )
+
   # save out
   terra::writeRaster(
     bps_clip,
