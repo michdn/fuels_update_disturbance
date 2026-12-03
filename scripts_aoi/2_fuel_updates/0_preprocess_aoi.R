@@ -34,6 +34,13 @@ source(file.path("scripts_aoi", "0_parameters", "dev_trpa_aoi.R"))
 folder_out <- file.path(folder_out_base, version_proj, "lf_processed_aoi")
 dir.create(folder_out, recursive = TRUE, showWarnings = FALSE)
 
+### FV{C|H|T} crosswalks -------------------------------------------------------
+
+# FIXME Take from 1_ruleset/0_encoding_preprocess?
+# But all of 1_ruleset (original) need to be run, so no.
+# A copy of those scripts will be in the AOI version
+#  (but the same, though using the new AOI basic functions)
+
 ### FV{C|H|T} variables --------------------------------------------------------
 
 fv_vars_all <- c("FVC", "FVH", "FVT")

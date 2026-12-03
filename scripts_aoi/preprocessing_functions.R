@@ -20,6 +20,8 @@ get_fv_xwalk <- function(
     # fun with variable variable name. will be "fv{x}_ufid"
     # selecting and renaming in one step
     dplyr::select(c(IS = VALUE, BECOMES = tidyselect::all_of(field_name))) %>%
+    # add in explicit NA to NA so that we can track unmatched later
+    dplyr::bind_rows(tibble::tibble_row(IS = NA, BECOMES = NA)) %>%
     as.matrix()
 }
 
@@ -42,14 +44,14 @@ process_fv <- function(
     version_target
   )
   this_orig <- get_LF_raster(
-    lf_var = fuel_var_upper,
+    lf_var = fv_var_upper,
     folder_lfdata_base = folder_lfdata_base,
     version_target = version_target
   )
   # clip and mask raster to AOI
   this_clip <- clip_by_aoi(this_orig, aoi = aoi, mask = TRUE)
   ## Reclass / FV* encoding (first of the double encoding)
-  # others = -1 to see if any did not reclass correctly
+  # others = -1 to see if any did not reclass correctly (rcl has NA to NA)
   this_fv <- terra::classify(this_clip, rcl = this_rcl, others = -1)
   # test to see if -1 has shown up, stop if so
   this_min <- terra::global(this_fv, min, na.rm = TRUE)

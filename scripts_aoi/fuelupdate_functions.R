@@ -1,3 +1,245 @@
+### FBFM40 update --------------------------------------------------------------
+
+update_fbfm40_by_zone <- function(
+  zone_num,
+  version_target,
+  coded_dist,
+  # dist only needed if save_qa=TRUE #TODO build check/test?
+  dist = NULL,
+  folder_cmb = file.path(
+    folder_lfrules_base,
+    paste0("rules_wneighbors_LF", version_target)
+  ),
+  folder_zones = file.path(folder_mapzones, "per_zone_rasters_90km"),
+  folder_out = file.path(
+    folder_out_base,
+    version_proj,
+    "processing",
+    "FBFM40_update_zone"
+  ),
+  save_updatedonly = FALSE,
+  save_qa = FALSE,
+  folder_qa = file.path(folder_out_base, version_proj, "qa")
+) {
+  this_zone_pad <- stringr::str_pad(zone_num, 2, "left", 0)
+
+  #get rules for this zone (plus neighbors)
+  this_rules <- readr::read_csv(
+    file.path(
+      folder_lfrules_base,
+      paste0("rules_wneighbors_LF", version_target),
+      paste0("LF", version_target, "_z", this_zone_pad, "_n_CMB.csv")
+    ),
+    show_col_types = FALSE
+  )
+
+  #reclassification rules matrix
+  this_rcl <- this_rules %>%
+    dplyr::select(encoded, NewFBFM40) %>%
+    # add in explicit NA to NA to later catch unmatched criteria
+    dplyr::bind_rows(tibble::tibble_row(encoded = NA, NewFBFM40 = NA)) %>%
+    as.matrix()
+
+  # read in this zone raster (for masking)
+  zone_full <- terra::rast(
+    file.path(folder_zones, paste0("z", this_zone_pad, ".tif"))
+  )
+  # clip the zone raster by the AOI (so zone within aoi )
+  # using straight terra::crop to avoid clip_by_aoi warnings
+  #  (intended for fuel rasters and the like)
+  zone_aoi <- terra::crop(zone_full, aoi, mask = TRUE)
+
+  # crop the disturbed-only critera raster to this zone-AOI
+  this_coded_dist <- terra::crop(coded_dist, zone_aoi)
+
+  # mask the criteria (disturbed-only) raster to this zone-AOI
+  this_enc_d <- terra::mask(
+    this_coded_dist,
+    zone_aoi,
+    maskvalues = zone_num,
+    inverse = TRUE
+  )
+
+  #reclassify just the zone (just the disturbed pixels)
+  # Note important to have NA to NA in rcl.
+  this_updt <- terra::classify(this_enc_d, rcl = this_rcl, others = -1)
+  #raster names
+  names(this_updt) <- "fbfm40"
+  varnames(this_updt) <- "fbfm40"
+
+  #some do not have rule combinations that exist
+  # (zone 5 CONUS test case - none existed in all CONUS rules)
+  # save out here if wanted
+  if (save_qa) {
+    # some do not have rule combinations that exist
+    # want to capture info on rules/matching
+    folder_fbfm_qa <- file.path(folder_qa, "fbfm40_qa")
+    dir.create(folder_fbfm_qa, showWarnings = FALSE, recursive = TRUE)
+
+    this_missing <- terra::mask(
+      this_enc_d,
+      this_updt,
+      maskvalues = -1,
+      inverse = TRUE
+    )
+
+    # freq table (too much disk space to save rasters, at least when CONUS)
+    this_missing_freq <- terra::freq(this_missing) %>%
+      tibble::as_tibble() %>%
+      dplyr::arrange(desc(count)) %>%
+      dplyr::select(-layer)
+    readr::write_csv(
+      this_missing_freq,
+      file.path(
+        folder_fbfm_qa,
+        paste0("unmatched_encoding_z", this_zone_pad, ".csv")
+      )
+    )
+
+    # Two different FBFM40 QA rasters
+
+    # FBFM40 QA flag raster (very similar to canopy guide QA raster)
+    # 0: if disturbed and has rule
+    # 1: if not disturbed
+    # 2: if disturbed but no rule (unmatched encoded value)
+    # 3: if disturbed but no data for encoded criteria value
+
+    # also need the dist raster (cropped & masked)
+    this_dist_z <- terra::crop(dist, zone_aoi)
+    this_dist_z <- terra::mask(
+      this_dist_z,
+      zone_aoi,
+      maskvalues = zone_num,
+      inverse = TRUE
+    )
+
+    # piece 0: disturbed pixels that HAVE an encoded criteria
+    qa_0 <- terra::ifel(not.na(this_enc_d), 0, NA)
+    # piece 1: zone raster for a background default value of 1 (undisturbed)
+    qa_1 <- terra::subst(zone_aoi, from = zone_num, to = 1)
+    # piece 2: UNMATCHED rule criteria value
+    # capture the -1s (unmatched) in this_updt as QA value flag = 2
+    qa_2 <- terra::ifel(this_updt == -1, 2, NA)
+    # piece 3: all disturbed pixels, TENTATIVELY as value of 3
+    #  (disturbed but no criteria encoding)
+    qa_3 <- terra::ifel(this_dist_z > 0, 3, NA)
+    # Now, cover in priority, most specific to background
+    step1 <- terra::cover(qa_2, qa_0) # unmatched on top of dist-encoded rule
+    step2 <- terra::cover(step1, qa_3) # on top of all disturbed
+    step3 <- terra::cover(step2, qa_1) # on top of background non-disturbed
+
+    # TODO make categorical?
+
+    # save qa raster
+    terra::writeRaster(
+      step3,
+      file.path(
+        folder_fbfm_qa,
+        paste0("QA_flag_fbfm40_z", this_zone_pad, ".tif")
+      ),
+      gdal = c("COMPRESS=DEFLATE")
+    )
+
+    # Clean up and remove unmatched markers
+    # Pixels with unmatched rules will be filled in with baseline during cover()
+    this_updt <- terra::subst(this_updt, from = -1, to = NA)
+  } else {
+    # If not running QA:
+    # Reclassify just the zone-AOI (just the disturbed pixels).
+    # Unmatched becomes NA, and filled with baseline during cover() step below
+    this_updt <- terra::classify(this_enc_d, rcl = this_rcl, others = NA)
+    #raster names
+    names(this_updt) <- "fbfm40"
+    varnames(this_updt) <- "fbfm40"
+  } # end if save_qa
+
+  if (save_updatedonly) {
+    folder_ud <- file.path(
+      folder_out_base,
+      version_proj,
+      "distonly_update",
+      "FBFM40_zones"
+    )
+    dir.create(folder_ud, showWarnings = FALSE, recursive = TRUE)
+
+    terra::writeRaster(
+      this_updt,
+      file.path(
+        folder_ud,
+        paste0("fbfm40_z", this_zone_pad, "_updtonly.tif")
+      ),
+      gdal = c("COMPRESS=DEFLATE"),
+      #python .int16() #changed from .uint16() per request of Chris L. for 2024 run
+      # R terra equivalent is INT2S.
+      datatype = "INT2S"
+    )
+  } # end if save_updateonly
+
+  ## Zone update and cover over baseline FBFM40, mosaic all zones afterwards
+
+  # Add in baseline FBFM40
+  # crop baseline fbfm to zone-AOI extent
+  this_fbfm40_crop <- terra::crop(fbfm40, zone_aoi)
+  # and mask it to just the zone-AOI
+  # this prevents non-zone non-AOI pixels from ending up in the cover()
+  # and means that the zone tifs will not overlap
+  this_fbfm40 <- terra::mask(
+    this_fbfm40_crop,
+    zone_aoi,
+    maskvalues = zone_num,
+    inverse = TRUE
+  )
+
+  if (save_qa) {
+    # FBFM change flag raster
+    # 0: if disturbed with rule, but post rule has SAME FBFM40 value as before
+    # 1: if disturbed with rule, and post rule has UPDATED/CHANGED FBFM40 value
+    # need this_updt (after removing -1s)
+    # and this_fbfm (orig fbfm40 in zone-aoi)
+    # subtraction will naturally cause all pixels that are NA
+    # in this_updt to fall out (as desired)
+    this_diff <- this_fbfm40 - this_updt
+    # 0 means no change in fbfm40 value
+    # any value NOT zero (pos or neg) means a change in value
+    diff_rcl <- tibble::tribble(
+      ~"FROM" , ~"TO" , ~"BECOMES" ,
+      -Inf    ,    -1 ,          1 ,
+            1 , Inf   ,          1 ,
+           # order of rows import, will apply rule when first hits value
+      # so only 0 will be caught by the following row (as intended)
+      -1 ,     1 ,          0
+    ) %>%
+      as.matrix()
+    # 9 temporarily to catch anything weird during testing
+    qac <- terra::classify(this_diff, rcl = diff_rcl, others = 9)
+
+    # save qa change raster
+    terra::writeRaster(
+      qac,
+      file.path(
+        folder_fbfm_qa,
+        paste0("QA_change_fbfm40_z", this_zone_pad, ".tif")
+      ),
+      gdal = c("COMPRESS=DEFLATE")
+    )
+    # TODO make categorical?
+  }
+
+  #fill in with baseline values anywhere inside the zone
+  #  where there is no updated values (ie. not disturbed)
+  this_updt_fbfm40 <- terra::cover(this_updt, this_fbfm40, values = NA)
+
+  # Save out
+  terra::writeRaster(
+    this_updt_fbfm40,
+    file.path(folder_out, paste0("fbfm40_z", this_zone_pad, ".tif")),
+    gdal = c("COMPRESS=DEFLATE"),
+    #python .int16() #changed from .uint16() per request of Chris L. for 2024 run
+    # R terra equivalent is INT2S.
+    datatype = "INT2S"
+  )
+}
+
 ### Canopy guide ---------------------------------------------------------------
 
 # Build canopy guide for canopy layer fuel update
@@ -50,12 +292,13 @@ build_guide_by_zone <- function(
   zone_full <- terra::rast(
     file.path(folder_zones, paste0("z", this_zone_pad, ".tif"))
   )
-  # clip the zone raster by the AOI (so zone within aoi extent)
-  zone_aoi <- terra::crop(zone_full, aoi, mask = FALSE)
+  # clip the zone raster by the AOI
+  # using straight terra::crop to avoid clip_by_aoi warnings
+  #  (intended for fuel rasters and the like)
+  zone_aoi <- terra::crop(zone_full, aoi, mask = TRUE)
 
-  # crop the disturbed-only criteria raster to this AOI-zone extent (not mask here)
+  # crop the disturbed-only criteria raster to this AOI-zone
   this_coded_dist <- terra::crop(coded_dist, zone_aoi)
-
   # mask the criteria (disturbed-only) raster to this AOI-zone
   this_enc_d <- terra::mask(
     this_coded_dist,
@@ -94,7 +337,10 @@ build_guide_by_zone <- function(
       inverse = TRUE
     )
     # freq table (too much disk space if saving rasters)
-    this_missing_freq <- terra::freq(this_missing) %>% tibble::as_tibble()
+    this_missing_freq <- terra::freq(this_missing) %>%
+      tibble::as_tibble() %>%
+      dplyr::arrange(desc(count)) %>%
+      dplyr::select(-layer)
     readr::write_csv(
       this_missing_freq,
       file.path(
@@ -139,6 +385,8 @@ build_guide_by_zone <- function(
     step1 <- terra::cover(qa_2, qa_0) # unmatched on top of dist-encoded rule
     step2 <- terra::cover(step1, qa_3) # on top of all disturbed
     step3 <- terra::cover(step2, qa_1) # on top of background non-disturbed
+
+    # TODO make categorical?
 
     # QA value 4 happens later outside of main QA building
 
@@ -198,6 +446,8 @@ build_guide_by_zone <- function(
       ),
       gdal = c("COMPRESS=DEFLATE")
     )
+
+    # TODO make categorical?
   }
 
   #raster names
