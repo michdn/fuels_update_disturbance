@@ -123,6 +123,7 @@ zones_lim <- identify_zones(aoi = aoi, zones90km_sf = zones90km_sf)
 lapply(
   X = zones_lim,
   FUN = build_guide_by_zone,
+  aoi = aoi,
   version_target = version_target,
   coded_dist = coded_dist,
   dist = dist,

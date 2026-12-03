@@ -2,6 +2,7 @@
 
 update_fbfm40_by_zone <- function(
   zone_num,
+  aoi,
   version_target,
   coded_dist,
   # dist only needed if save_qa=TRUE #TODO build check/test?
@@ -82,7 +83,6 @@ update_fbfm40_by_zone <- function(
       maskvalues = -1,
       inverse = TRUE
     )
-
     # freq table (too much disk space to save rasters, at least when CONUS)
     this_missing_freq <- terra::freq(this_missing) %>%
       tibble::as_tibble() %>%
@@ -103,6 +103,14 @@ update_fbfm40_by_zone <- function(
     # 1: if not disturbed
     # 2: if disturbed but no rule (unmatched encoded value)
     # 3: if disturbed but no data for encoded criteria value
+
+    qa_flag_levels <- tibble::tribble(
+      ~qa_value , ~qa_desc                             ,
+              0 , "disturbed with matched rule"        ,
+              1 , "not disturbed"                      ,
+              2 , "disturbed but no matching rule"     ,
+              3 , "disturbed but no data for criteria"
+    )
 
     # also need the dist raster (cropped & masked)
     this_dist_z <- terra::crop(dist, zone_aoi)
@@ -128,8 +136,8 @@ update_fbfm40_by_zone <- function(
     step2 <- terra::cover(step1, qa_3) # on top of all disturbed
     step3 <- terra::cover(step2, qa_1) # on top of background non-disturbed
 
-    # TODO make categorical?
-
+    # make categorical for easier QA review
+    levels(step3) <- qa_flag_levels
     # save qa raster
     terra::writeRaster(
       step3,
@@ -213,6 +221,15 @@ update_fbfm40_by_zone <- function(
     # 9 temporarily to catch anything weird during testing
     qac <- terra::classify(this_diff, rcl = diff_rcl, others = 9)
 
+    # make categorical
+    qa_change_levels <- tibble::tribble(
+      ~qac_value , ~qac_desc                          ,
+               0 , "unchanged fbfm40 post rule"       ,
+               1 , "changed fbfm40 post rule"         ,
+               9 , "change qa failed, check diff_rcl"
+    )
+    levels(qac) <- qa_change_levels
+
     # save qa change raster
     terra::writeRaster(
       qac,
@@ -222,7 +239,6 @@ update_fbfm40_by_zone <- function(
       ),
       gdal = c("COMPRESS=DEFLATE")
     )
-    # TODO make categorical?
   }
 
   #fill in with baseline values anywhere inside the zone
@@ -248,9 +264,9 @@ update_fbfm40_by_zone <- function(
 #  Overlays on top a default raster,
 #   where if the pixel was disturbed, then we will use regression value later
 #  (canopy guide = 1)
-# #TODO also uses aoi ... need to add as param? part of common vars though
 build_guide_by_zone <- function(
   zone_num,
+  aoi,
   version_target,
   coded_dist,
   dist,
@@ -369,7 +385,16 @@ build_guide_by_zone <- function(
     # # if a special manual case (e.g. high harvest) : flag = 4
     #
     # # Not to be confused with the CANOPY GUIDE VALUES
-    #
+
+    qa_flag_levels <- tibble::tribble(
+      ~qa_value , ~qa_desc                             ,
+              0 , "disturbed with matched rule"        ,
+              1 , "not disturbed"                      ,
+              2 , "disturbed but no matching rule"     ,
+              3 , "disturbed but no data for criteria" ,
+              4 , "high harvest manual adjust"
+    )
+
     # piece 0: disturbed pixels that HAVE an encoded criteria
     qa_0 <- terra::ifel(not.na(this_enc_d), 0, NA)
     # piece 1: zone raster for a background default value of 1 (undisturbed)
@@ -385,8 +410,6 @@ build_guide_by_zone <- function(
     step1 <- terra::cover(qa_2, qa_0) # unmatched on top of dist-encoded rule
     step2 <- terra::cover(step1, qa_3) # on top of all disturbed
     step3 <- terra::cover(step2, qa_1) # on top of background non-disturbed
-
-    # TODO make categorical?
 
     # QA value 4 happens later outside of main QA building
 
@@ -436,6 +459,9 @@ build_guide_by_zone <- function(
     qa_4 <- terra::subst(cg_harvest, from = 0, to = 4)
     step4 <- terra::cover(qa_4, step3)
 
+    # make categorical now that raster is complete
+    levels(step4) <- qa_flag_levels
+
     names(step4) <- "QAflag_CG"
     varnames(step4) <- "QAflag_CG"
     terra::writeRaster(
@@ -446,8 +472,6 @@ build_guide_by_zone <- function(
       ),
       gdal = c("COMPRESS=DEFLATE")
     )
-
-    # TODO make categorical?
   }
 
   #raster names

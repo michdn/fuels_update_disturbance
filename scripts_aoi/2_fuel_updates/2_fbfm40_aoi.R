@@ -100,6 +100,7 @@ zones_lim <- identify_zones(aoi = aoi, zones90km_sf = zones90km_sf)
 lapply(
   X = zones_lim,
   FUN = update_fbfm40_by_zone,
+  aoi = aoi,
   version_target = version_target,
   coded_dist = coded_dist,
   dist = dist, # with save_qa = TRUE, otherwise can be NULL
