@@ -12,13 +12,6 @@ pacman::p_load(
   terra
 )
 
-source(file.path("scripts_aoi", "common_variables.R"))
-source(file.path("scripts_aoi", "common_functions.R"))
-
-### User settings --------------------------------------------------------------
-
-source(file.path("scripts_aoi", "0_parameters", "dev_trpa_aoi.R"))
-
 ### Settings -------------------------------------------------------------------
 
 folder_out <- file.path(folder_out_base, version_proj, "processing")
@@ -145,4 +138,6 @@ terra::writeRaster(
   enc_reg_rast_dist,
   file.path(folder_out, "encoded_regression_distonly.tif"),
   gdal = c("COMPRESS=DEFLATE")
+  # probably doesn't need to be FLT8S, but not sure what it does need so leaving for now
+  # TODO
 )

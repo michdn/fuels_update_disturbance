@@ -11,35 +11,11 @@
 # 4. Creates FVC and FVH Midpoint rasters
 #     used later in CC and CH calculations
 
-### Packages & Function --------------------------------------------------------
-
-if (!require("pacman")) {
-  install.packages("pacman")
-}
-pacman::p_load(
-  tidyverse,
-  tidyselect,
-  terra
-)
-
-source(file.path("scripts_aoi", "common_variables.R"))
-source(file.path("scripts_aoi", "common_functions.R"))
-source(file.path("scripts_aoi", "preprocessing_functions.R"))
-
-### User settings --------------------------------------------------------------
-
-source(file.path("scripts_aoi", "0_parameters", "dev_trpa_aoi.R"))
+### Settings --------------------------------------------------------------
 
 # project folder for prep
 folder_out <- file.path(folder_out_base, version_proj, "lf_processed_aoi")
 dir.create(folder_out, recursive = TRUE, showWarnings = FALSE)
-
-### FV{C|H|T} crosswalks -------------------------------------------------------
-
-# FIXME Take from 1_ruleset/0_encoding_preprocess?
-# But all of 1_ruleset (original) need to be run, so no.
-# A copy of those scripts will be in the AOI version
-#  (but the same, though using the new AOI basic functions)
 
 ### FV{C|H|T} variables --------------------------------------------------------
 

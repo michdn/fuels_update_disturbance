@@ -145,7 +145,9 @@ update_fbfm40_by_zone <- function(
         folder_fbfm_qa,
         paste0("QA_flag_fbfm40_z", this_zone_pad, ".tif")
       ),
-      gdal = c("COMPRESS=DEFLATE")
+      gdal = c("COMPRESS=DEFLATE"),
+      # int16 R terra equivalent is INT2S.
+      datatype = "INT2S"
     )
 
     # Clean up and remove unmatched markers
@@ -177,8 +179,7 @@ update_fbfm40_by_zone <- function(
         paste0("fbfm40_z", this_zone_pad, "_updtonly.tif")
       ),
       gdal = c("COMPRESS=DEFLATE"),
-      #python .int16() #changed from .uint16() per request of Chris L. for 2024 run
-      # R terra equivalent is INT2S.
+      # int16 R terra equivalent is INT2S.
       datatype = "INT2S"
     )
   } # end if save_updateonly
@@ -237,7 +238,9 @@ update_fbfm40_by_zone <- function(
         folder_fbfm_qa,
         paste0("QA_change_fbfm40_z", this_zone_pad, ".tif")
       ),
-      gdal = c("COMPRESS=DEFLATE")
+      gdal = c("COMPRESS=DEFLATE"),
+      # int16 R terra equivalent is INT2S.
+      datatype = "INT2S"
     )
   }
 
@@ -470,7 +473,9 @@ build_guide_by_zone <- function(
         folder_canopy_qa,
         paste0("QA_flag_canopyguide_z", this_zone_pad, ".tif")
       ),
-      gdal = c("COMPRESS=DEFLATE")
+      gdal = c("COMPRESS=DEFLATE"),
+      # int16 R terra equivalent is INT2S.
+      datatype = "INT2S"
     )
   }
 
@@ -482,7 +487,9 @@ build_guide_by_zone <- function(
   terra::writeRaster(
     this_newcanopy,
     file.path(folder_out, paste0("canopyguide_z", this_zone_pad, ".tif")),
-    gdal = c("COMPRESS=DEFLATE")
+    gdal = c("COMPRESS=DEFLATE"),
+    # int16 R terra equivalent is INT2S.
+    datatype = "INT2S"
   )
 }
 

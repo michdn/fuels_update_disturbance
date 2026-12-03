@@ -11,27 +11,6 @@
 # (run tmpFiles with remove = FALSE to get list)
 # NOTE: But does NOT happen in AOI-version.... need to test slow CONUS....
 
-### Packages & Function --------------------------------------------------------
-
-if (!require("pacman")) {
-  install.packages("pacman")
-}
-pacman::p_load(
-  tidyverse,
-  terra
-)
-
-source(file.path("scripts_aoi", "common_variables.R"))
-source(file.path("scripts_aoi", "common_functions.R"))
-source(file.path("scripts_aoi", "fuelupdate_functions.R"))
-
-### User settings --------------------------------------------------------------
-
-source(file.path("scripts_aoi", "0_parameters", "dev_trpa_aoi.R"))
-
-#save a copy of only-updated disturbed pixels (does not affect final output)
-save_updatedonly <- TRUE
-
 ### Data in --------------------------------------------------------------------
 
 ## Raster data for calculations
@@ -228,7 +207,9 @@ if (save_updatedonly) {
       folder_ud,
       paste0("cbd_updtonly_", version_proj, ".tif")
     ),
-    gdal = c("COMPRESS=DEFLATE")
+    gdal = c("COMPRESS=DEFLATE"),
+    # int16 R terra equivalent is INT2S.
+    datatype = "INT2S"
   )
 }
 
@@ -244,5 +225,7 @@ terra::writeRaster(
     version_proj,
     paste0("cbd_", version_proj, ".tif")
   ),
-  gdal = c("COMPRESS=DEFLATE")
+  gdal = c("COMPRESS=DEFLATE"),
+  # int16 R terra equivalent is INT2S.
+  datatype = "INT2S"
 )

@@ -44,28 +44,6 @@
 # conifer communities. The mapping tool in this setting artificially
 # lowers CBD to 0.03 kg/m³, but leaves CBH, CH, and CC as predicted.
 
-### Packages & Function --------------------------------------------------------
-
-if (!require("pacman")) {
-  install.packages("pacman")
-}
-pacman::p_load(
-  tidyverse,
-  terra
-)
-
-source(file.path("scripts_aoi", "common_variables.R"))
-source(file.path("scripts_aoi", "common_functions.R"))
-source(file.path("scripts_aoi", "fuelupdate_functions.R"))
-
-### User settings --------------------------------------------------------------
-
-source(file.path("scripts_aoi", "0_parameters", "dev_trpa_aoi.R"))
-
-#save out encoded pixels that do not match rules, per zone
-# QA setting
-save_unmatched <- TRUE
-
 ### Settings -------------------------------------------------------------------
 
 #preventing scientific notation
@@ -74,7 +52,7 @@ options(scipen = 999)
 #To avoid issues with large numbers, tell terra to use
 #  64 bit numbers, otherwise will see weird rounding on the
 #  very large encoded numbers.
-# ABSOLUTELY CRITICAL SETTING, DO NOT CHANGE
+# ABSOLUTELY CRITICAL SETTING, DO NOT CHANGE FOR THIS SCRIPT
 terra::terraOptions(datatype = "FLT8S") #FLT8S
 
 # AOI-limited area
@@ -178,5 +156,12 @@ terra::writeRaster(
     "processing",
     paste0("canopy_guide_", version_proj, ".tif")
   ),
-  gdal = c("COMPRESS=DEFLATE")
+  gdal = c("COMPRESS=DEFLATE"),
+  # int16 R terra equivalent is INT2S.
+  datatype = "INT2S"
 )
+
+### Reset ----------------------------------------------------------------------
+
+# Reset datatype back to default
+terra::terraOptions(datatype = "FLT4S")
