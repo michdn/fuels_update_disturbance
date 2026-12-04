@@ -149,6 +149,15 @@ update_fbfm40_by_zone <- function(
       # int16 R terra equivalent is INT2S.
       datatype = "INT2S"
     )
+    # and categorical dbf
+    qa_dbf <- cats(step3)[[1]]
+    foreign::write.dbf(
+      qa_dbf,
+      file = file.path(
+        folder_fbfm_qa,
+        paste0("QA_flag_fbfm40_z", this_zone_pad, ".tif.vat.dbf")
+      )
+    )
 
     # Clean up and remove unmatched markers
     # Pixels with unmatched rules will be filled in with baseline during cover()
@@ -241,6 +250,15 @@ update_fbfm40_by_zone <- function(
       gdal = c("COMPRESS=DEFLATE"),
       # int16 R terra equivalent is INT2S.
       datatype = "INT2S"
+    )
+    # and categorical dbf
+    change_dbf <- cats(qac)[[1]]
+    foreign::write.dbf(
+      change_dbf,
+      file = file.path(
+        folder_fbfm_qa,
+        paste0("QA_change_fbfm40_z", this_zone_pad, ".tif.vat.dbf")
+      )
     )
   }
 
@@ -476,6 +494,15 @@ build_guide_by_zone <- function(
       gdal = c("COMPRESS=DEFLATE"),
       # int16 R terra equivalent is INT2S.
       datatype = "INT2S"
+    )
+    # and categorical dbf
+    qa_cg_dbf <- cats(step4)[[1]]
+    foreign::write.dbf(
+      qa_cg_dbf,
+      file = file.path(
+        folder_canopy_qa,
+        paste0("QA_flag_canopyguide_z", this_zone_pad, ".tif.vat.dbf")
+      )
     )
   }
 
