@@ -36,12 +36,14 @@ dir.create(folder_out_base, recursive = TRUE, showWarnings = FALSE)
 
 ### Variables --------------------------------
 
-#map zones
-#zones0km_sf <- sf::read_sf(
-#  file.path(folder_mapzones, "LF_CONUS_mz90k_0k_shps", "conus_mz_0k.shp")
-#)
+## map zones
+# 0km version used to identify 5 closest neighbors in 1_ruleset/2_neighboring_rules.R
+zones0km_sf <- sf::read_sf(
+  file.path(folder_mapzones, "LF_CONUS_mz90k_0k_shps", "conus_mz_0k.shp")
+)
 
-#with 90 km buffer around US
+# With 90 km buffer around CONUS
+# Used for zone masking in fuel update code
 zones90km_sf <- sf::read_sf(
   file.path(folder_mapzones, "LF_CONUS_mz90k_0k_shps", "conus_mz_90k.shp")
 )
