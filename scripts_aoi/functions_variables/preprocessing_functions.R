@@ -70,7 +70,8 @@ process_fv <- function(
       folder_out,
       paste0("LF", version_target, "_", fv_var_lower, "_coded.tif")
     ),
-    gdal = c("COMPRESS=DEFLATE")
+    gdal = c("COMPRESS=DEFLATE"),
+    datatype = "INT2S"
   )
 }
 
@@ -137,7 +138,8 @@ process_fuel <- function(
       folder_out,
       paste0("LF", version_target, "_", fuel_var_lower, ".tif")
     ),
-    gdal = c("COMPRESS=DEFLATE")
+    gdal = c("COMPRESS=DEFLATE"),
+    datatype = "INT2S"
   )
 }
 
@@ -177,7 +179,8 @@ process_bps <- function(
   terra::writeRaster(
     bps_clip,
     file.path(folder_out, paste0("LF", version_bps, "_bps_coded.tif")),
-    gdal = c("COMPRESS=DEFLATE")
+    gdal = c("COMPRESS=DEFLATE"),
+    datatype = "INT2S"
   )
 }
 
@@ -234,6 +237,7 @@ calc_midpoints <- function(
       folder_out,
       paste0("LF", version_target, "_", fv_var_lower, "_midpoints.tif")
     ),
-    gdal = c("COMPRESS=DEFLATE")
+    gdal = c("COMPRESS=DEFLATE"),
+    datatype = "INT2S"
   )
 }

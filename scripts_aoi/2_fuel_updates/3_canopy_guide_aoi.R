@@ -104,6 +104,7 @@ lapply(
   aoi = aoi,
   version_target = version_target,
   coded_dist = coded_dist,
+  dist_codes_used = dist_codes_used,
   dist = dist,
   folder_cmb = folder_cmb,
   folder_zones = folder_zones,
@@ -111,6 +112,11 @@ lapply(
   save_qa = TRUE,
   folder_qa = file.path(folder_out_base, version_proj, "qa")
 )
+
+### Reset ----------------------------------------------------------------------
+
+# Reset datatype back to default
+terra::terraOptions(datatype = "FLT4S")
 
 ### Merge ----------------------------------------------------------------------
 
@@ -132,7 +138,7 @@ if (!length(files_cg) == length(zones_lim)) {
   ))
 }
 #put all into a raster collection (this does not mind different extents)
-sprc_cg <- do.call(terra::sprc, list(files_cg))
+sprc_cg <- terra::sprc(files_cg)
 
 #Do not use algo 1 as it resamples. Use algo 3 if a vrt is needed.
 # As the zones were rasterized, and that raster was used to
@@ -160,8 +166,3 @@ terra::writeRaster(
   # int16 R terra equivalent is INT2S.
   datatype = "INT2S"
 )
-
-### Reset ----------------------------------------------------------------------
-
-# Reset datatype back to default
-terra::terraOptions(datatype = "FLT4S")

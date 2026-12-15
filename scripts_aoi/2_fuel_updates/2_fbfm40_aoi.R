@@ -49,6 +49,18 @@ coded_dist <- terra::rast(file.path(
   "encoded_rule_criteria_distonly.tif"
 ))
 
+# used dist codes
+dist_codes_used <- readr::read_csv(
+  file.path(
+    folder_out_base,
+    version_proj,
+    "processing",
+    "DIST_codes_used.csv"
+  ),
+  show_col_types = FALSE
+) %>%
+  dplyr::pull(DIST)
+
 # preprocessed project folder (created in 0_preprocess_aoi.R)
 folder_lfproc_aoi <- file.path(
   folder_out_base,
@@ -78,6 +90,7 @@ lapply(
   aoi = aoi,
   version_target = version_target,
   coded_dist = coded_dist,
+  dist_codes_used = dist_codes_used,
   dist = dist, # with save_qa = TRUE, otherwise can be NULL
   folder_cmb = folder_cmb,
   folder_zones = folder_zones,
@@ -86,6 +99,11 @@ lapply(
   save_qa = save_qa,
   folder_qa = file.path(folder_out_base, version_proj, "qa")
 )
+
+### Reset ----------------------------------------------------------------------
+
+# Reset datatype back to default
+terra::terraOptions(datatype = "FLT4S")
 
 ### Merge ----------------------------------------------------------------------
 
@@ -106,9 +124,9 @@ if (!length(files_fbfm) == length(zones_lim)) {
   ))
 }
 #put all into a raster collection (this does not mind different extents)
-sprc_fbfm <- do.call(terra::sprc, list(files_fbfm))
+sprc_fbfm <- terra::sprc(files_fbfm)
 
-#Do not use algo 1 as it resamples. Use algo 3 if a vrt is needed.
+# Do not use algo 1 as it resamples. Use algo 3 if a vrt is needed.
 # As the zones were rasterized, and that raster was used to
 #  mask the per zone steps, we know there is no issues with
 #  e.g. sf crop and ending up with missing or overlapping pixels.
@@ -117,8 +135,8 @@ sprc_fbfm <- do.call(terra::sprc, list(files_fbfm))
 fbfm_merged <- terra::merge(sprc_fbfm, algo = 2)
 
 # Fixing extents (can trim off edges in CONUS test cases, so keeping here just in case)
-# using aoi clipped dist
-fbfm_aoi <- terra::extend(fbfm_merged, dist)
+# using aoi clipped fbfm40 (since it was required for other steps)
+fbfm_aoi <- terra::extend(fbfm_merged, fbfm40)
 varnames(fbfm_aoi) <- "fbfm40"
 
 #Save
@@ -133,8 +151,3 @@ terra::writeRaster(
   # int16 R terra equivalent is INT2S.
   datatype = "INT2S"
 )
-
-### Reset ----------------------------------------------------------------------
-
-# Reset datatype back to default
-terra::terraOptions(datatype = "FLT4S")

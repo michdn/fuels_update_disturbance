@@ -114,6 +114,13 @@ terra::writeRaster(
   datatype = "FLT8S"
 )
 
+## Get limited list of DIST codes actually used
+dist_codes_used_tbl <- unique(dist)
+readr::write_csv(
+  dist_codes_used_tbl,
+  file.path(folder_out, "DIST_codes_used.csv")
+)
+
 ### Regression DIST encoding ---------------------------------------------------
 
 #calc encoded raster

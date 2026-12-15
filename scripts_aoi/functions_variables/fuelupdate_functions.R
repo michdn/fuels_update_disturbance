@@ -5,6 +5,7 @@ update_fbfm40_by_zone <- function(
   aoi,
   version_target,
   coded_dist,
+  dist_codes_used,
   # dist only needed if save_qa=TRUE #TODO build check/test?
   dist = NULL,
   folder_cmb = file.path(
@@ -32,7 +33,11 @@ update_fbfm40_by_zone <- function(
       paste0("LF", version_target, "_z", this_zone_pad, "_n_CMB.csv")
     ),
     show_col_types = FALSE
-  )
+  ) %>%
+    # VERY IMPORTANT
+    # limit rules to only the DIST codes used
+    # this will provide a very large decrease in time in reclassifying
+    dplyr::filter(DIST %in% dist_codes_used)
 
   #reclassification rules matrix
   this_rcl <- this_rules %>%
@@ -45,10 +50,13 @@ update_fbfm40_by_zone <- function(
   zone_full <- terra::rast(
     file.path(folder_zones, paste0("z", this_zone_pad, ".tif"))
   )
+
   # clip the zone raster by the AOI (so zone within aoi )
   # using straight terra::crop to avoid clip_by_aoi warnings
   #  (intended for fuel rasters and the like)
-  zone_aoi <- terra::crop(zone_full, aoi, mask = TRUE)
+  # safe two-step crop (mask=TRUE by itself was not limiting extent)
+  zone_aoi <- terra::crop(zone_full, aoi, mask = FALSE)
+  zone_aoi <- terra::crop(zone_aoi, aoi, mask = TRUE)
 
   # crop the disturbed-only critera raster to this zone-AOI
   this_coded_dist <- terra::crop(coded_dist, zone_aoi)
@@ -61,7 +69,9 @@ update_fbfm40_by_zone <- function(
     inverse = TRUE
   )
 
-  #reclassify just the zone (just the disturbed pixels)
+  # reclassify just the zone (just the disturbed pixels)
+  # Note: using an rcl of JUST the codes with the used DIST codes
+  #  This is very important for efficiency, a massive reduction in time.
   # Note important to have NA to NA in rcl.
   this_updt <- terra::classify(this_enc_d, rcl = this_rcl, others = -1)
   #raster names
@@ -290,6 +300,7 @@ build_guide_by_zone <- function(
   aoi,
   version_target,
   coded_dist,
+  dist_codes_used,
   dist,
   folder_cmb = file.path(
     folder_lfrules_base,
@@ -314,7 +325,11 @@ build_guide_by_zone <- function(
       paste0("LF", version_target, "_z", this_zone_pad, "_n_CMB.csv")
     ),
     show_col_types = FALSE
-  )
+  ) %>%
+    # VERY IMPORTANT
+    # limit rules to only the DIST codes used
+    # this will provide a very large decrease in time in reclassifying
+    dplyr::filter(DIST %in% dist_codes_used)
 
   # Reclassification rules matrix
   # Adding NA to NA pair, so that we can capture unmatched encoded values
@@ -332,7 +347,9 @@ build_guide_by_zone <- function(
   # clip the zone raster by the AOI
   # using straight terra::crop to avoid clip_by_aoi warnings
   #  (intended for fuel rasters and the like)
-  zone_aoi <- terra::crop(zone_full, aoi, mask = TRUE)
+  # safe two-step crop (mask=TRUE by itself was not limiting extent)
+  zone_aoi <- terra::crop(zone_full, aoi, mask = FALSE)
+  zone_aoi <- terra::crop(zone_aoi, aoi, mask = TRUE)
 
   # crop the disturbed-only criteria raster to this AOI-zone
   this_coded_dist <- terra::crop(coded_dist, zone_aoi)

@@ -144,10 +144,12 @@ clip_by_aoi <- function(my_rast, aoi, mask = TRUE) {
   # DEVELOPER NOTE: Using safe "two-step" method because
   #  older versions of terra had issues with masking from large rasters with
   #  small AOIs. (Would get mask back instead of values.)
+  #  And more recent versions didn't limit extent with only mask=TRUE step
   # DEVELOPER NOTE 2 : crop() default is touches = TRUE
   #  (any pixel even touched by boundary).
   rast_clip <- terra::crop(rast_to_clip, aoi, mask = FALSE)
   if (mask) {
+    # this will be safe two-step crop, by using the previous result
     rast_clip <- terra::crop(rast_clip, aoi, mask = mask)
   }
   rast_clip

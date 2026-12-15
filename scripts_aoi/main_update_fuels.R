@@ -48,50 +48,22 @@ save_qa <- TRUE
 
 ### Coordination scripts -------------------------------------------------------
 
-(start_time0 <- Sys.time())
+(start_time <- Sys.time())
 source(file.path(
   "scripts_aoi",
   "2_fuel_updates",
   "0_preprocess_aoi.R"
 ))
-(end_time0 <- Sys.time())
-(end_time0 - start_time0)
-
-(start_time1 <- Sys.time())
 source(file.path(
   "scripts_aoi",
   "2_fuel_updates",
   "1_dist_criteria_encoding_aoi.R"
 ))
-(end_time1 <- Sys.time())
-(end_time1 - start_time1)
-
-(start_time2 <- Sys.time())
 source(file.path("scripts_aoi", "2_fuel_updates", "2_fbfm40_aoi.R"))
-(end_time2 <- Sys.time())
-(end_time2 - start_time2)
-
-(start_time3 <- Sys.time())
 source(file.path("scripts_aoi", "2_fuel_updates", "3_canopy_guide_aoi.R"))
-(end_time3 <- Sys.time())
-(end_time3 - start_time3)
-(start_time3 <- Sys.time())
-
 source(file.path("scripts_aoi", "2_fuel_updates", "4_CC_aoi.R"))
-(end_time4 <- Sys.time())
-(end_time4 - start_time4)
-
-(start_time5 <- Sys.time())
 source(file.path("scripts_aoi", "2_fuel_updates", "5_CH_aoi.R"))
-(end_time5 <- Sys.time())
-(end_time5 - start_time5)
-
-(start_time6 <- Sys.time())
 source(file.path("scripts_aoi", "2_fuel_updates", "6_CBH_aoi.R"))
-(end_time6 <- Sys.time())
-(end_time6 - start_time6)
-
-(start_time7 <- Sys.time())
 source(file.path("scripts_aoi", "2_fuel_updates", "7_CBD_aoi.R"))
-(end_time7 <- Sys.time())
-(end_time7 - start_time7)
+(end_time <- Sys.time())
+(end_time - start_time)
