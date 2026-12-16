@@ -2,16 +2,6 @@
 #  Rule-encoded raster: used in both fbfm and canopy guide scripts
 #  Regression-encoded raster: used in canopy-layer regression scripts
 
-### Packages & Function --------------------------------------------------------
-
-if (!require("pacman")) {
-  install.packages("pacman")
-}
-pacman::p_load(
-  tidyverse,
-  terra
-)
-
 ### Settings -------------------------------------------------------------------
 
 folder_out <- file.path(folder_out_base, version_proj, "processing")
@@ -121,6 +111,11 @@ readr::write_csv(
   file.path(folder_out, "DIST_codes_used.csv")
 )
 
+### Reset ----------------------------------------------------------------------
+
+# Reset datatype back to default
+terra::terraOptions(datatype = "FLT4S")
+
 ### Regression DIST encoding ---------------------------------------------------
 
 #calc encoded raster
@@ -144,7 +139,7 @@ varnames(enc_reg_rast_dist) <- "reg_enc"
 terra::writeRaster(
   enc_reg_rast_dist,
   file.path(folder_out, "encoded_regression_distonly.tif"),
-  gdal = c("COMPRESS=DEFLATE")
-  # probably doesn't need to be FLT8S, but not sure what it does need so leaving for now
-  # TODO
+  gdal = c("COMPRESS=DEFLATE"),
+  #default
+  datatype = "FLT4S"
 )
