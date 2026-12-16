@@ -160,7 +160,7 @@ update_fbfm40_by_zone <- function(
       datatype = "INT2S"
     )
     # and categorical dbf
-    qa_dbf <- cats(step3)[[1]]
+    qa_dbf <- terra::cats(step3)[[1]]
     foreign::write.dbf(
       qa_dbf,
       file = file.path(
@@ -513,7 +513,7 @@ build_guide_by_zone <- function(
       datatype = "INT2S"
     )
     # and categorical dbf
-    qa_cg_dbf <- cats(step4)[[1]]
+    qa_cg_dbf <- terra::cats(step4)[[1]]
     foreign::write.dbf(
       qa_cg_dbf,
       file = file.path(
