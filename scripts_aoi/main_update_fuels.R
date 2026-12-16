@@ -32,7 +32,8 @@ source(file.path(
 
 source(file.path("scripts_aoi", "0_parameters", "dev_pstx.R"))
 
-#save a copy of only-updated disturbed pixels (does not affect final output)
+#save a copy of only disturbed updated pixels (does not affect final output)
+# (note that pixels may have same value after update)
 save_updatedonly <- TRUE
 
 ### QA settings ----------------------------------------------------------------

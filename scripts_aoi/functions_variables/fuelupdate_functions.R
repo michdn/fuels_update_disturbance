@@ -262,7 +262,7 @@ update_fbfm40_by_zone <- function(
       datatype = "INT2S"
     )
     # and categorical dbf
-    change_dbf <- cats(qac)[[1]]
+    change_dbf <- terra::cats(qac)[[1]]
     foreign::write.dbf(
       change_dbf,
       file = file.path(
@@ -270,7 +270,7 @@ update_fbfm40_by_zone <- function(
         paste0("QA_change_fbfm40_z", this_zone_pad, ".tif.vat.dbf")
       )
     )
-  }
+  } # end if save_qa
 
   #fill in with baseline values anywhere inside the zone
   #  where there is no updated values (ie. not disturbed)

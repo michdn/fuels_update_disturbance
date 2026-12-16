@@ -151,3 +151,55 @@ terra::writeRaster(
   # int16 R terra equivalent is INT2S.
   datatype = "INT2S"
 )
+
+### Merge QA -------------------------------------------------------------------
+
+if (save_updatedonly) {
+  folder_ud <- file.path(
+    folder_out_base,
+    version_proj,
+    "distonly_update"
+  )
+  files_fbfmupdt <- list.files(
+    path = file.path(folder_ud, "FBFM40_zones"),
+    pattern = "^fbfm40_z.*\\.tif$",
+    full.names = TRUE
+  )
+
+  if (!length(files_fbfmupdt) == length(zones_lim)) {
+    stop(paste0(
+      "Incorrect number of fbfm40 per zone rasters. Found ",
+      length(files_fbfmupdt),
+      ", but",
+      length(zones_lim),
+      "were expected."
+    ))
+  }
+  #put all into a raster collection (this does not mind different extents)
+  sprc_fbfmupdt <- terra::sprc(files_fbfmupdt)
+
+  # Do not use algo 1 as it resamples. Use algo 3 if a vrt is needed.
+  # As the zones were rasterized, and that raster was used to
+  #  mask the per zone steps, we know there is no issues with
+  #  e.g. sf crop and ending up with missing or overlapping pixels.
+  # Can use the simpler and faster merge (but NOT algo 1 which resamples).
+  # Will have to fix outer extents (it will shave off edges if no data).
+  fbfmupdt_merged <- terra::merge(sprc_fbfmupdt, algo = 2)
+
+  # Fixing extents (can trim off edges in CONUS test cases, so keeping here just in case)
+  # using aoi clipped fbfm40 (since it was required for other steps)
+  fbfmupdt_aoi <- terra::extend(fbfmupdt_merged, fbfm40)
+  varnames(fbfmupdt_aoi) <- "fbfm40"
+
+  #Save
+  terra::writeRaster(
+    fbfmupdt_aoi,
+    file.path(
+      folder_ud,
+      paste0("fbfm40_updtonly_", version_proj, ".tif")
+    ),
+    gdal = c("COMPRESS=DEFLATE"),
+    # int16 R terra equivalent is INT2S.
+    datatype = "INT2S"
+  )
+} # end if save_updateonly
