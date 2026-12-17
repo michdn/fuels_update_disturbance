@@ -72,6 +72,13 @@ evt_lf <- terra::mask(evt_lf_aoi, evt_lf_aoi, maskvalues = -9999)
 
 ### LF Rule Encoding -----------------------------------------------------------
 
+# dist could have a 0 background value (from GEE or FDIST-derived, etc)
+#  others (like created through the LF annual dist scripts here) may just have
+#  NA where no disturbance
+# this is handled in most places with ifel > 0
+# here we need to set to NA to reduce per pixel processing
+dist <- terra::subst(dist, from = 0, to = NA)
+
 # stack & sum is faster than all in one calc
 # with DOUBLE encoding in these EV* variables
 # fmt:skip
@@ -87,9 +94,6 @@ r_coded <- terra::app(r_stack, fun = "sum")
 
 # Rather than masking each zone inside the loop.
 #  make NA where no disturbance, otherwise encoded value
-# GEE output will have background value of 0,
-#  others (like created through the LF annual dist scripts here) may just have
-#  NA where no disturbance
 coded_dist <- terra::ifel(dist > 0, r_coded, NA)
 
 names(coded_dist) <- "criteria"
@@ -105,7 +109,10 @@ terra::writeRaster(
 )
 
 ## Get limited list of DIST codes actually used
-dist_codes_used_tbl <- unique(dist)
+# Note that 0s have been removed above already
+dist_codes_used_tbl <- unique(dist) %>%
+  # so that no matter the name of the variable in the dist raster, it is DIST
+  dplyr::rename(DIST = 1)
 readr::write_csv(
   dist_codes_used_tbl,
   file.path(folder_out, "DIST_codes_used.csv")
